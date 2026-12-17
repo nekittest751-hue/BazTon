@@ -9,4 +9,6 @@ services:
       - key: PYTHON_VERSION
         value: 3.11.11
       - key: PRIMEAI_CHECKPOINT
-        value: artifacts/primeai.pt
+        value: /tmp/primeai.pt
+      - key: PRIMEAI_ADMIN_TOKEN
+        sync: false
