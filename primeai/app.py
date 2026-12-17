@@ -4,17 +4,17 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from .config import ModelConfig
 from .model import PrimeTransformer
-from .tokenizer import ByteTokenizer
+from .tokenizer import BPETokenizer, ByteTokenizer
 from .generate import generate
 
-app = FastAPI(title="PrimeAI 1.0", version="1.0.0")
+app = FastAPI(title="PrimeAI 1.0", version="1.0.2")
 tokenizer = ByteTokenizer()
 model = None
 load_error = None
 
 @app.on_event("startup")
 def load_model():
-    global model, load_error
+    global model, tokenizer, load_error
     path = os.getenv("PRIMEAI_CHECKPOINT", "artifacts/primeai.pt")
     if not os.path.isfile(path):
         load_error = f"No trained checkpoint found at {path}"
@@ -25,6 +25,9 @@ def load_model():
         candidate = PrimeTransformer(cfg)
         candidate.load_state_dict(checkpoint["model"])
         candidate.eval()
+        tokenizer = BPETokenizer.from_dict(checkpoint["tokenizer"]) if checkpoint.get("tokenizer") else ByteTokenizer()
+        if tokenizer.vocab_size != cfg.vocab_size:
+            raise ValueError("Tokenizer vocabulary does not match model configuration")
         model = candidate
         load_error = None
     except Exception as exc:
@@ -38,7 +41,7 @@ class GenerateRequest(BaseModel):
 
 @app.get("/")
 def root():
-    return {"name": "PrimeAI", "version": "1.0.0", "status": "ready" if model else "untrained"}
+    return {"name": "PrimeAI", "version": "1.0.2", "status": "ready" if model else "untrained"}
 
 @app.get("/health")
 def health():
@@ -49,4 +52,4 @@ def generate_text(request: GenerateRequest):
     if model is None:
         raise HTTPException(status_code=503, detail="PrimeAI has not been trained or its checkpoint could not be loaded.")
     result = generate(model, tokenizer, request.prompt, request.max_new_tokens, request.temperature, request.top_p)
-    return {"text": result, "model": "PrimeAI 1.0"}
+    return {"text": result, "model": "PrimeAI 1.0.2"}
