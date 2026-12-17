@@ -11,14 +11,21 @@ def main():
     parser.add_argument("--steps", type=int, default=100)
     parser.add_argument("--batch-size", type=int, default=2)
     parser.add_argument("--block-size", type=int, default=128)
-    parser.add_argument("--vocab-size", type=int, default=512)
+    parser.add_argument("--vocab-size", type=int, default=384)
+    parser.add_argument("--max-chars", type=int, default=500000)
     parser.add_argument("--lr", type=float, default=3e-4)
     parser.add_argument("--out", default="artifacts/primeai.pt")
     args = parser.parse_args()
     if not os.path.isfile(args.data):
         raise SystemExit(f"Dataset not found: {args.data}")
     with open(args.data, "r", encoding="utf-8") as f:
-        text = f.read()
+        text = f.read(max(1, min(args.max_chars, 2000000)) + 1)
+    limit = max(1, min(args.max_chars, 2000000))
+    if len(text) > limit:
+        print(f"Dataset capped at {limit:,} characters for this small training run.", flush=True)
+        text = text[:limit]
+    if len(text) < 300:
+        raise SystemExit("Dataset is too small; provide at least 300 characters of training text.")
     split = max(1, int(len(text) * 0.9))
     train_text, val_text = text[:split], text[split:]
     tokenizer = BPETokenizer.train(train_text, args.vocab_size)
@@ -54,7 +61,7 @@ def main():
             _, result = model(x, y)
             val_loss = float(result.item())
     os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
-    torch.save({"config": cfg.to_dict(), "model": model.state_dict(), "tokenizer": tokenizer.to_dict(), "step": steps, "val_loss": val_loss}, args.out)
+    torch.save({"config": cfg.to_dict(), "model": model.state_dict(), "tokenizer": tokenizer.to_dict(), "step": steps, "val_loss": val_loss, "training_chars": len(text)}, args.out)
     print(f"tokenizer_vocab={tokenizer.vocab_size}", flush=True)
     print(f"validation_loss={val_loss if val_loss is not None else 'unavailable'}", flush=True)
     print(f"Saved checkpoint: {args.out}", flush=True)
