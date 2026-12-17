@@ -25,12 +25,13 @@ python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 python -m primeai.crawler https://example.org --max-pages 5 --out data/train.txt
-python -m primeai.train --data data/train.txt --steps 100 --vocab-size 512
+python -m primeai.selftest
+python -m primeai.train --data data/train.txt --steps 100 --vocab-size 384 --max-chars 500000
 python -m primeai.benchmark --checkpoint artifacts/primeai.pt --data data/train.txt
 uvicorn primeai.app:app --host 0.0.0.0 --port 8000
 ```
 
-Training defaults are deliberately small: 100 steps, batch size 2, context length 128, and vocabulary target 512. The maximum training-step limit is 2,000 per run. These are prototype settings, not a promise that training will fit within every Render instance's memory or execution limits. Prefer training locally and deploying only the resulting checkpoint.
+Training defaults are deliberately small: 100 steps, batch size 2, context length 128, vocabulary target 384, and a 500,000-character corpus cap. The maximum training-step limit is 2,000 per run. These are prototype settings, not a promise that training will fit within every Render instance's memory or execution limits. Prefer training locally and deploying only the resulting checkpoint.
 
 Use only sources whose terms allow collection and model training. The crawler does not search the entire internet, bypass logins/paywalls, or ignore robots.txt; provide public starting URLs explicitly.
 
